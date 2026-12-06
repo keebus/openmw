@@ -207,11 +207,8 @@ namespace Resource
     class SetFilterSettingsControllerVisitor : public SceneUtil::ControllerVisitor
     {
     public:
-        SetFilterSettingsControllerVisitor(
-            osg::Texture::FilterMode minFilter, osg::Texture::FilterMode magFilter, float maxAnisotropy)
-            : mMinFilter(minFilter)
-            , mMagFilter(magFilter)
-            , mMaxAnisotropy(maxAnisotropy)
+        explicit SetFilterSettingsControllerVisitor(SceneManager& sceneManager)
+            : mSceneManager(sceneManager)
         {
         }
 
@@ -220,30 +217,21 @@ namespace Resource
             if (NifOsg::FlipController* flipctrl = dynamic_cast<NifOsg::FlipController*>(&ctrl))
             {
                 for (const osg::ref_ptr<osg::Texture2D>& tex : flipctrl->getTextures())
-                {
-                    tex->setFilter(osg::Texture::MIN_FILTER, mMinFilter);
-                    tex->setFilter(osg::Texture::MAG_FILTER, mMagFilter);
-                    tex->setMaxAnisotropy(mMaxAnisotropy);
-                }
+                    mSceneManager.applyFilterSettings(tex);
             }
         }
 
     private:
-        osg::Texture::FilterMode mMinFilter;
-        osg::Texture::FilterMode mMagFilter;
-        float mMaxAnisotropy;
+        SceneManager& mSceneManager;
     };
 
     /// Set texture filtering settings on textures contained in StateSets.
     class SetFilterSettingsVisitor : public osg::NodeVisitor
     {
     public:
-        SetFilterSettingsVisitor(
-            osg::Texture::FilterMode minFilter, osg::Texture::FilterMode magFilter, float maxAnisotropy)
+        explicit SetFilterSettingsVisitor(SceneManager& sceneManager)
             : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
-            , mMinFilter(minFilter)
-            , mMagFilter(magFilter)
-            , mMaxAnisotropy(maxAnisotropy)
+            , mSceneManager(sceneManager)
         {
         }
 
@@ -271,17 +259,11 @@ namespace Resource
         {
             osg::Texture* tex = attr->asTexture();
             if (tex)
-            {
-                tex->setFilter(osg::Texture::MIN_FILTER, mMinFilter);
-                tex->setFilter(osg::Texture::MAG_FILTER, mMagFilter);
-                tex->setMaxAnisotropy(mMaxAnisotropy);
-            }
+                mSceneManager.applyFilterSettings(tex);
         }
 
     private:
-        osg::Texture::FilterMode mMinFilter;
-        osg::Texture::FilterMode mMagFilter;
-        float mMaxAnisotropy;
+        SceneManager& mSceneManager;
     };
 
     // Check Collada extra descriptions
@@ -1031,10 +1013,9 @@ namespace Resource
             }
 
             // set filtering settings
-            SetFilterSettingsVisitor setFilterSettingsVisitor(mMinFilter, mMagFilter, mMaxAnisotropy);
+            SetFilterSettingsVisitor setFilterSettingsVisitor(*this);
             loaded->accept(setFilterSettingsVisitor);
-            SetFilterSettingsControllerVisitor setFilterSettingsControllerVisitor(
-                mMinFilter, mMagFilter, mMaxAnisotropy);
+            SetFilterSettingsControllerVisitor setFilterSettingsControllerVisitor(*this);
             loaded->accept(setFilterSettingsControllerVisitor);
 
             osg::ref_ptr<Shader::ShaderVisitor> shaderVisitor(createShaderVisitor());
@@ -1150,7 +1131,8 @@ namespace Resource
     }
 
     void SceneManager::setFilterSettings(
-        const std::string& magfilter, const std::string& minfilter, const std::string& mipmap, float maxAnisotropy)
+        const std::string& magfilter, const std::string& minfilter, const std::string& mipmap, float maxAnisotropy,
+        float mipmapBias)
     {
         osg::Texture::FilterMode min = osg::Texture::LINEAR;
         osg::Texture::FilterMode mag = osg::Texture::LINEAR;
@@ -1184,10 +1166,12 @@ namespace Resource
 
         mMinFilter = min;
         mMagFilter = mag;
-        mMaxAnisotropy = std::max(1.f, maxAnisotropy);
+        const bool nearestMipmapped = min == osg::Texture::NEAREST_MIPMAP_NEAREST && mag == osg::Texture::NEAREST;
+        mMaxAnisotropy = nearestMipmapped ? 1.f : std::max(1.f, maxAnisotropy);
+        mMipmapBias = nearestMipmapped ? mipmapBias : 0.f;
 
-        SetFilterSettingsControllerVisitor setFilterSettingsControllerVisitor(mMinFilter, mMagFilter, mMaxAnisotropy);
-        SetFilterSettingsVisitor setFilterSettingsVisitor(mMinFilter, mMagFilter, mMaxAnisotropy);
+        SetFilterSettingsControllerVisitor setFilterSettingsControllerVisitor(*this);
+        SetFilterSettingsVisitor setFilterSettingsVisitor(*this);
 
         mCache->accept(setFilterSettingsVisitor);
         mCache->accept(setFilterSettingsControllerVisitor);
@@ -1198,6 +1182,7 @@ namespace Resource
         tex->setFilter(osg::Texture::MIN_FILTER, mMinFilter);
         tex->setFilter(osg::Texture::MAG_FILTER, mMagFilter);
         tex->setMaxAnisotropy(mMaxAnisotropy);
+        tex->setLODBias(mMipmapBias);
     }
 
     void SceneManager::setUnRefImageDataAfterApply(bool unref)

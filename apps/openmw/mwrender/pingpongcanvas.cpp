@@ -1,5 +1,6 @@
 #include "pingpongcanvas.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 #include <components/shader/shadermanager.hpp>
@@ -115,7 +116,40 @@ namespace MWRender
             filtered.push_back(i);
         }
 
-        auto* resolveViewport = state.getCurrentViewport();
+        const auto* resolveViewport = Stereo::getStereo() ? state.getCurrentViewport()
+                                                           : renderInfo.getCurrentCamera()->getViewport();
+        const bool upscale = mPresentationScale > 1 && !mDestinationFBO;
+        const auto present = [&](const osg::Texture* texture) {
+            state.setActiveTextureUnit(0);
+            state.applyTextureAttribute(0, texture);
+            resolveViewport->apply(state);
+            if (upscale)
+            {
+                const int windowWidth = static_cast<int>(resolveViewport->width());
+                const int windowHeight = static_cast<int>(resolveViewport->height());
+                const int width = texture->getTextureWidth();
+                const int height = texture->getTextureHeight();
+                const int scale = std::max(1, std::min({ mPresentationScale, windowWidth / width, windowHeight / height }));
+                const int borderX = windowWidth - width * scale;
+                const int borderY = windowHeight - height * scale;
+                if (borderX > 0 || borderY > 0)
+                {
+                    glClearColor(0.f, 0.f, 0.f, 1.f);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                }
+                glViewport(static_cast<int>(resolveViewport->x()) + borderX / 2,
+                    static_cast<int>(resolveViewport->y()) + borderY / 2, width * scale, height * scale);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            }
+            drawGeometry(renderInfo);
+            if (upscale)
+            {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, texture->getFilter(osg::Texture::MIN_FILTER));
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, texture->getFilter(osg::Texture::MAG_FILTER));
+                resolveViewport->apply(state);
+            }
+        };
 
         if (filtered.empty() || !mPostprocessing)
         {
@@ -128,10 +162,7 @@ namespace MWRender
                 state.apply();
             }
 
-            state.applyTextureAttribute(0, mTextureScene);
-            resolveViewport->apply(state);
-
-            drawGeometry(renderInfo);
+            present(mTextureScene);
             state.popStateSet();
 
             if (Stereo::getMultiview())
@@ -172,11 +203,8 @@ namespace MWRender
 
             mLuminanceCalculator->dirty(mTextureScene->getTextureWidth(), mTextureScene->getTextureHeight());
 
-            if (Stereo::getStereo())
-                mRenderViewport
-                    = new osg::Viewport(0, 0, mTextureScene->getTextureWidth(), mTextureScene->getTextureHeight());
-            else
-                mRenderViewport = nullptr;
+            mRenderViewport
+                = new osg::Viewport(0, 0, mTextureScene->getTextureWidth(), mTextureScene->getTextureHeight());
 
             mDirty = false;
         }
@@ -278,7 +306,7 @@ namespace MWRender
 
             for (size_t passIndex = 0; passIndex < node.mPasses.size(); ++passIndex)
             {
-                if (mRenderViewport)
+                if (Stereo::getStereo())
                     mRenderViewport->apply(state);
                 const auto& pass = node.mPasses[passIndex];
 
@@ -307,7 +335,7 @@ namespace MWRender
 
                     lastApplied = pass.mRenderTarget->getHandle(state.getContextID());
                 }
-                else if (pass.mResolve && index == filtered.back())
+                else if (pass.mResolve && index == filtered.back() && !upscale)
                 {
                     bindDestinationFbo();
                     if (!destinationFbo && !Stereo::getMultiview())
@@ -335,6 +363,14 @@ namespace MWRender
 
                 state.pushStateSet(pass.mStateSet);
                 state.apply();
+
+                if (upscale)
+                {
+                    if (pass.mRenderTarget)
+                        glViewport(0, 0, pass.mRenderTexture->getTextureWidth(), pass.mRenderTexture->getTextureHeight());
+                    else
+                        mRenderViewport->apply(state);
+                }
 
                 if (!state.getLastAppliedProgramObject())
                     mFallbackProgram->apply(state);
@@ -372,7 +408,17 @@ namespace MWRender
             state.apply();
         }
 
-        if (lastApplied != destinationHandle)
+        if (upscale)
+        {
+            bindDestinationFbo();
+            state.pushStateSet(mFallbackStateSet);
+            state.apply();
+            const osg::Texture* output = lastDraw == 0 ? mTextureScene.get()
+                : mFbos[lastDraw - GL_COLOR_ATTACHMENT0_EXT]->getAttachment(osg::Camera::COLOR_BUFFER0).getTexture();
+            present(output);
+            state.popStateSet();
+        }
+        else if (lastApplied != destinationHandle)
         {
             bindDestinationFbo();
         }

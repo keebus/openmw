@@ -1287,7 +1287,10 @@ namespace MWRender
         }
         else
         {
-            setScreenRes(width, height);
+            if (mPostProcessor)
+                setScreenRes(mPostProcessor->renderWidth(), mPostProcessor->renderHeight());
+            else
+                setScreenRes(width, height);
         }
 
         // Since our fog is not radial yet, we should take FOV in account, otherwise terrain near viewing distance may
@@ -1313,9 +1316,10 @@ namespace MWRender
 
         mResourceSystem->getSceneManager()->setFilterSettings(Settings::general().mTextureMagFilter,
             Settings::general().mTextureMinFilter, Settings::general().mTextureMipmap,
-            static_cast<float>(Settings::general().mAnisotropy));
+            static_cast<float>(Settings::general().mAnisotropy), Settings::general().getTextureMipmapBias());
 
-        mTerrain->updateTextureFiltering();
+        for (auto& [worldspace, chunks] : mWorldspaceChunks)
+            chunks.mTerrain->updateTextureFiltering();
         mWater->processChangedSettings({});
 
         mViewer->startThreading();
@@ -1401,6 +1405,8 @@ namespace MWRender
     {
         // Only perform a projection matrix update once if a relevant setting is changed.
         bool updateProjection = false;
+        bool updateFiltering = false;
+        bool updateRenderScale = false;
 
         for (Settings::CategorySettingVector::const_iterator it = changed.begin(); it != changed.end(); ++it)
         {
@@ -1413,14 +1419,20 @@ namespace MWRender
             {
                 updateProjection = true;
             }
+            else if (it->first == "Video" && it->second == "render scale divisor")
+            {
+                updateRenderScale = !Stereo::getStereo();
+            }
             else if (it->first == "Camera" && it->second == "viewing distance")
             {
                 setViewDistance(Settings::camera().mViewingDistance);
             }
             else if (it->first == "General"
-                && (it->second == "texture filter" || it->second == "texture mipmap" || it->second == "anisotropy"))
+                && (it->second == "texture mag filter" || it->second == "texture min filter"
+                    || it->second == "texture mipmap" || it->second == "texture mipmap bias"
+                    || it->second == "texture target texel size" || it->second == "anisotropy"))
             {
-                updateTextureFiltering();
+                updateFiltering = true;
             }
             else if (it->first == "Water")
             {
@@ -1520,7 +1532,16 @@ namespace MWRender
             }
         }
 
-        if (updateProjection)
+        if (updateFiltering)
+            updateTextureFiltering();
+
+        if (updateRenderScale)
+        {
+            mViewer->stopThreading();
+            mPostProcessor->resize();
+            mViewer->startThreading();
+        }
+        else if (updateProjection)
         {
             updateProjectionMatrix();
         }

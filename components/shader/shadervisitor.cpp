@@ -367,6 +367,7 @@ namespace Shader
                     normalMapTex->setFilter(osg::Texture::MIN_FILTER, diffuseMap->getFilter(osg::Texture::MIN_FILTER));
                     normalMapTex->setFilter(osg::Texture::MAG_FILTER, diffuseMap->getFilter(osg::Texture::MAG_FILTER));
                     normalMapTex->setMaxAnisotropy(diffuseMap->getMaxAnisotropy());
+                    normalMapTex->setLODBias(diffuseMap->getLODBias());
                     normalMap = normalMapTex;
 
                     int unit = static_cast<int>(texAttributes.size());
@@ -413,6 +414,7 @@ namespace Shader
                     specularMapTex->setFilter(
                         osg::Texture::MAG_FILTER, diffuseMap->getFilter(osg::Texture::MAG_FILTER));
                     specularMapTex->setMaxAnisotropy(diffuseMap->getMaxAnisotropy());
+                    specularMapTex->setLODBias(diffuseMap->getLODBias());
 
                     int unit = static_cast<int>(texAttributes.size());
                     if (!writableStateSet)

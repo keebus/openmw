@@ -129,6 +129,7 @@ namespace MWGui
 
         void configureWidgets(MyGUI::Widget* widget, bool init);
         MyGUI::TextBox* getSliderLabel(MyGUI::ScrollBar* scroller) const;
+        void updateTextureFilteringWidgets();
 
         void layoutControlsBox();
         void renderScriptSettings();

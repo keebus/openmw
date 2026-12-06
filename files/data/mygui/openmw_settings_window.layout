@@ -295,7 +295,25 @@
                     <Property key="ButtonAutoWidth" value="true"/>
                     <Widget type="TabItem">
                         <Property key="Caption" value=" #{OMWEngine:Video} "/>
-                        <Widget type="ListBox" skin="MW_List" position="0 4 195 225" align="Left Top" name="ResolutionList"/>
+                        <Widget type="ListBox" skin="MW_List" position="0 4 195 174" align="Left Top" name="ResolutionList"/>
+                        <Widget type="TextBox" skin="NormalText" position="0 184 195 18" align="Left Top" name="RenderScaleText">
+                            <UserString key="ToolTipType" value="Layout"/>
+                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                            <UserString key="Caption_Text" value="#{OMWEngine:RenderScaleTooltip}"/>
+                        </Widget>
+                        <Widget type="ScrollBar" skin="MW_HScroll" position="0 206 195 18" align="Left Top" name="RenderScaleSlider">
+                            <Property key="Range" value="6"/>
+                            <Property key="Page" value="1"/>
+                            <Property key="WheelPage" value="1"/>
+                            <UserString key="SettingType" value="Slider"/>
+                            <UserString key="SettingCategory" value="Video"/>
+                            <UserString key="SettingName" value="render scale divisor"/>
+                            <UserString key="SettingValueType" value="Integer"/>
+                            <UserString key="SettingMin" value="1"/>
+                            <UserString key="SettingMax" value="6"/>
+                            <UserString key="SettingLabelWidget" value="RenderScaleText"/>
+                            <UserString key="SettingLabelCaption" value="RenderScaleValue"/>
+                        </Widget>
                         <Widget type="TextBox" skin="NormalText" position="207 4 250 18" align="Left Top">
                             <Property key="Caption" value="#{OMWEngine:WindowMode}"/>
                         </Widget>
@@ -405,6 +423,7 @@
                         <Widget type="ComboBox" align="Left Top" skin="MW_ComboBox" position="0 22 200 24" name="TextureFilteringButton">
                             <Property key="AddItem" value="#{OMWEngine:TextureFilteringBilinear}"/>
                             <Property key="AddItem" value="#{OMWEngine:TextureFilteringTrilinear}"/>
+                            <Property key="AddItem" value="#{OMWEngine:TextureFilteringNearestMipmapped}"/>
                         </Widget>
 
                         <Widget type="AutoSizedTextBox" skin="NormalText" position="0 52 200 18" name="AnisotropyLabel">
@@ -454,6 +473,46 @@
                         <Widget type="TextBox" skin="SandText" position="0 148 352 18" align="Right Top">
                             <Property key="Caption" value="#{OMWEngine:DistanceHigh}"/>
                             <Property key="TextAlign" value="Right"/>
+                        </Widget>
+
+                        <Widget type="Widget" skin="" position="0 174 352 116" align="HStretch Top" name="NearestMipmappedControls">
+                            <Widget type="TextBox" skin="NormalText" position="0 0 352 18" align="HStretch Top" name="TextureTargetTexelSizeText"/>
+                            <Widget type="ScrollBar" skin="MW_HScroll" position="0 22 352 18" align="HStretch Top">
+                                <Property key="Range" value="31"/>
+                                <Property key="Page" value="2"/>
+                                <Property key="WheelPage" value="2"/>
+                                <UserString key="SettingType" value="Slider"/>
+                                <UserString key="SettingCategory" value="General"/>
+                                <UserString key="SettingName" value="texture target texel size"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingMin" value="1"/>
+                                <UserString key="SettingMax" value="4"/>
+                                <UserString key="SettingLabelWidget" value="TextureTargetTexelSizeText"/>
+                                <UserString key="SettingLabelCaption" value="TextureTargetTexelSizeValue"/>
+                            </Widget>
+                            <Widget type="TextBox" skin="NormalText" position="0 54 352 18" align="Left Top" name="TextureMipmapBiasText">
+                            </Widget>
+                            <Widget type="ScrollBar" skin="MW_HScroll" position="0 76 352 18" align="HStretch Top">
+                                <Property key="Range" value="81"/>
+                                <Property key="Page" value="2"/>
+                                <Property key="WheelPage" value="2"/>
+                                <UserString key="SettingType" value="Slider"/>
+                                <UserString key="SettingCategory" value="General"/>
+                                <UserString key="SettingName" value="texture mipmap bias"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingMin" value="-4"/>
+                                <UserString key="SettingMax" value="4"/>
+                                <UserString key="SettingLabelWidget" value="TextureMipmapBiasText"/>
+                                <UserString key="SettingLabelCaption" value="TextureMipmapBiasValue"/>
+                            </Widget>
+                            <Widget type="TextBox" skin="SandText" position="0 98 352 18" align="Left Top">
+                                <Property key="Caption" value="#{OMWEngine:TextureMipmapBiasSharper}"/>
+                                <Property key="TextAlign" value="Left"/>
+                            </Widget>
+                            <Widget type="TextBox" skin="SandText" position="0 98 352 18" align="Right Top">
+                                <Property key="Caption" value="#{OMWEngine:TextureMipmapBiasBlurrier}"/>
+                                <Property key="TextAlign" value="Right"/>
+                            </Widget>
                         </Widget>
 
                     </Widget>
@@ -907,6 +966,22 @@
                                     <Property key="AddItem" value="#{OMWEngine:ShadowPlanesComputationMethodNone}"/>
                                 </Widget>
                                 <Widget type="Spacer" />
+                            </Widget>
+
+                            <Widget type="HBox" align="Stretch">
+                                <UserString key="HStretch" value="true"/>
+                                <UserString key="VStretch" value="false"/>
+                                <Widget type="AutoSizedButton" skin="MW_Button">
+                                    <UserString key="SettingCategory" value="Shadows"/>
+                                    <UserString key="SettingName" value="smooth shadow filtering"/>
+                                    <UserString key="SettingType" value="CheckButton"/>
+                                </Widget>
+                                <Widget type="AutoSizedTextBox" skin="SandText">
+                                    <Property key="Caption" value="#{OMWEngine:SmoothShadowFiltering}"/>
+                                    <UserString key="ToolTipType" value="Layout"/>
+                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                    <UserString key="Caption_Text" value="#{OMWEngine:SmoothShadowFilteringTooltip}"/>
+                                </Widget>
                             </Widget>
 
                             <Widget type="Widget" position="0 0 0 18" align="Top Left HStretch">

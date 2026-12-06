@@ -178,6 +178,10 @@ namespace SceneUtil
 
         definesWithShadows["useShadowDebugOverlay"] = settings.mEnableDebugOverlay ? "1" : "0";
 
+        const int shadowMapSize = mShadowSettings->getDebugDraw() ? 512 : mShadowSettings->getTextureSize().x();
+        definesWithShadows["shadowPcfResolution"]
+            = settings.mSmoothShadowFiltering && shadowMapSize > 0 ? std::to_string(shadowMapSize) : "0";
+
         // switch this to reading settings if it's ever exposed to the user
         definesWithShadows["perspectiveShadowMaps"]
             = mShadowSettings->getShadowMapProjectionHint() == ShadowSettings::PERSPECTIVE_SHADOW_MAP ? "1" : "0";
@@ -200,6 +204,7 @@ namespace SceneUtil
         definesWithoutShadows["shadow_texture_unit_list"] = "";
 
         definesWithoutShadows["useShadowDebugOverlay"] = "0";
+        definesWithoutShadows["shadowPcfResolution"] = "0";
 
         definesWithoutShadows["perspectiveShadowMaps"] = "0";
 

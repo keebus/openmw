@@ -15,15 +15,8 @@ namespace MWRender
 {
 
     PingPongCull::PingPongCull(PostProcessor* pp)
-        : mViewportStateset(nullptr)
-        , mPostProcessor(pp)
+        : mPostProcessor(pp)
     {
-        if (Stereo::getStereo())
-        {
-            mViewportStateset = new osg::StateSet();
-            mViewport = new osg::Viewport;
-            mViewportStateset->setAttribute(mViewport);
-        }
     }
 
     PingPongCull::~PingPongCull()
@@ -69,9 +62,20 @@ namespace MWRender
                 Stereo::setMultiviewMSAAResolveCallback(renderStage);
         }
 
-        if (mViewportStateset)
+        const osg::Viewport* cameraViewport = cv->getViewport();
+        const int width = mPostProcessor->renderWidth();
+        const int height = mPostProcessor->renderHeight();
+        const bool scaledViewport = cameraViewport
+            && (cameraViewport->width() != width || cameraViewport->height() != height);
+        if (Stereo::getStereo() || scaledViewport)
         {
-            mViewport->setViewport(0, 0, mPostProcessor->renderWidth(), mPostProcessor->renderHeight());
+            if (!mViewport || mViewport->width() != width || mViewport->height() != height)
+            {
+                mViewport = new osg::Viewport(0, 0, width, height);
+                mViewportStateset = new osg::StateSet;
+                mViewportStateset->setAttribute(mViewport);
+            }
+            // SceneView also applies the window viewport as state, so the render stage alone is insufficient.
             renderStage->setViewport(mViewport);
             cv->pushStateSet(mViewportStateset.get());
             traverse(node, cv);

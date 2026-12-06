@@ -1,0 +1,95 @@
+uniform_int uRedBits {
+    default = 3;
+    min = 1;
+    max = 8;
+    display_name = "#{OMWShaders:RetroDitherRedBitsName}";
+}
+
+uniform_int uGreenBits {
+    default = 4;
+    min = 1;
+    max = 8;
+    display_name = "#{OMWShaders:RetroDitherGreenBitsName}";
+}
+
+uniform_int uBlueBits {
+    default = 3;
+    min = 1;
+    max = 8;
+    display_name = "#{OMWShaders:RetroDitherBlueBitsName}";
+}
+
+uniform_int uDitherSize {
+    default = 3;
+    min = 1;
+    max = 6;
+    display_name = "#{OMWShaders:RetroDitherSizeName}";
+    description = "#{OMWShaders:RetroDitherSizeDescription}";
+}
+
+uniform_int uMatrixOrder {
+    default = 3;
+    min = 1;
+    max = 5;
+    display_name = "#{OMWShaders:RetroDitherMatrixName}";
+    description = "#{OMWShaders:RetroDitherMatrixDescription}";
+}
+
+fragment main {
+    omw_In vec2 omw_TexCoord;
+
+    // The 2x2 Bayer ranks are 0, 2 on the first row and 3, 1 on the second.
+    float bayer2(vec2 bits)
+    {
+        return 2.0 * bits.x + 3.0 * bits.y - 4.0 * bits.x * bits.y;
+    }
+
+    vec3 srgbToLinear(vec3 color)
+    {
+        vec3 low = color / 12.92;
+        vec3 high = pow((color + 0.055) / 1.055, vec3(2.4));
+        return mix(low, high, step(vec3(0.04045), color));
+    }
+
+    void main()
+    {
+        vec4 color = omw_GetLastShader(omw_TexCoord);
+        // Saved shader settings can bypass the slider's bounds.
+        int order = int(clamp(float(uMatrixOrder), 1.0, 5.0));
+        float cellSize = clamp(float(uDitherSize), 1.0, 6.0);
+        vec2 cell = floor(gl_FragCoord.xy / cellSize);
+        float rank = 0.0;
+        float rankCount = 1.0;
+        for (int i = 0; i < 5; ++i)
+        {
+            if (i >= order)
+                break;
+            rank = 4.0 * rank + bayer2(mod(cell, 2.0));
+            cell = floor(cell * 0.5);
+            rankCount *= 4.0;
+        }
+        float threshold = (rank + 0.5) / rankCount;
+        vec3 bits = vec3(float(uRedBits), float(uGreenBits), float(uBlueBits));
+        vec3 levels = exp2(bits) - 1.0;
+
+        vec3 source = clamp(color.rgb, 0.0, 1.0);
+        vec3 lowerIndex = floor(source * levels);
+        vec3 lower = lowerIndex / levels;
+        vec3 upper = min(lowerIndex + 1.0, levels) / levels;
+
+        // Palette entries are sRGB codes, but the display averages their light.
+        // Match that average so coarser channels do not gain extra brightness.
+        vec3 lowerLight = srgbToLinear(lower);
+        vec3 upperLight = srgbToLinear(upper);
+        vec3 coverage = (srgbToLinear(source) - lowerLight) / max(upperLight - lowerLight, vec3(1e-6));
+        color.rgb = mix(lower, upper, step(vec3(threshold), coverage));
+        omw_FragColor = color;
+    }
+}
+
+technique {
+    passes = main;
+    description = "#{OMWShaders:RetroDitherDescription}";
+    author = "OpenMW";
+    version = "1.0";
+}

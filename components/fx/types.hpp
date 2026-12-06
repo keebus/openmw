@@ -1,6 +1,7 @@
 #ifndef OPENMW_COMPONENTS_FX_TYPES_HPP
 #define OPENMW_COMPONENTS_FX_TYPES_HPP
 
+#include <algorithm>
 #include <format>
 #include <optional>
 #include <variant>
@@ -38,7 +39,7 @@ namespace Fx
                 else if (mHeight)
                     scaledHeight = mHeight.value();
 
-                return std::make_tuple(scaledWidth, scaledHeight);
+                return std::make_tuple(std::max(1, scaledWidth), std::max(1, scaledHeight));
             }
         };
 

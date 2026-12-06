@@ -990,7 +990,7 @@ void OMW::Engine::prepareEngine()
         false); // keep to Off for now to allow better state sharing
     mResourceSystem->getSceneManager()->setFilterSettings(Settings::general().mTextureMagFilter,
         Settings::general().mTextureMinFilter, Settings::general().mTextureMipmap,
-        static_cast<float>(Settings::general().mAnisotropy));
+        static_cast<float>(Settings::general().mAnisotropy), Settings::general().getTextureMipmapBias());
     mEnvironment.setResourceSystem(*mResourceSystem);
 
     mWorkQueue = std::make_shared<SceneUtil::WorkQueue>(Settings::cells().mPreloadNumThreads);

@@ -129,6 +129,10 @@ namespace MWRender
         , mPingPongCull(new PingPongCull(this))
         , mDistortionCallback(new DistortionCallback)
     {
+        osg::GraphicsContext* gc = viewer->getCamera()->getGraphicsContext();
+        mWidth = gc->getTraits()->width;
+        mHeight = gc->getTraits()->height;
+
         auto& shaderManager = mRendering.getResourceSystem()->getSceneManager()->getShaderManager();
 
         std::shared_ptr<LuminanceCalculator> luminanceCalculator = std::make_shared<LuminanceCalculator>(shaderManager);
@@ -198,11 +202,7 @@ namespace MWRender
         distortion->setLocked(true);
         mInternalTechniques.push_back(std::move(distortion));
 
-        osg::GraphicsContext* gc = viewer->getCamera()->getGraphicsContext();
         osg::GLExtensions* ext = gc->getState()->get<osg::GLExtensions>();
-
-        mWidth = gc->getTraits()->width;
-        mHeight = gc->getTraits()->height;
 
         if (!ext->glDisablei && ext->glDisableIndexedEXT)
             ext->glDisablei = ext->glDisableIndexedEXT;
@@ -261,7 +261,6 @@ namespace MWRender
         createObjectsForFrame(frameId);
 
         mRendering.updateProjectionMatrix();
-        mRendering.setScreenRes(renderWidth(), renderHeight());
 
         dirtyTechniques(true);
 
@@ -315,6 +314,7 @@ namespace MWRender
         }
 
         mCanvases[frameId]->setPostProcessing(mUsePostProcessing);
+        mCanvases[frameId]->setPresentationScale(Stereo::getStereo() ? 1 : Settings::video().mRenderScaleDivisor.get());
         mCanvases[frameId]->setTextureNormals(mNormals ? getTexture(Tex_Normal, frameId) : nullptr);
         mCanvases[frameId]->setMask(mUnderwater, mExteriorFlag);
         mCanvases[frameId]->setCalculateAvgLum(mHDR);
@@ -335,8 +335,7 @@ namespace MWRender
 
         size_t frame = cv->getTraversalNumber();
 
-        mStateUpdater->setResolution(osg::Vec2f(
-            static_cast<float>(cv->getViewport()->width()), static_cast<float>(cv->getViewport()->height())));
+        mStateUpdater->setResolution(osg::Vec2f(static_cast<float>(renderWidth()), static_cast<float>(renderHeight())));
 
         // per-frame data
         if (frame != mLastFrameNumber)
@@ -494,8 +493,9 @@ namespace MWRender
         textures[Tex_Distortion]->setSourceFormat(GL_RGB);
         textures[Tex_Distortion]->setInternalFormat(GL_RGB);
 
-        Stereo::setMultiviewCompatibleTextureSize(textures[Tex_Distortion], static_cast<int>(width * DistortionRatio),
-            static_cast<int>(height * DistortionRatio));
+        Stereo::setMultiviewCompatibleTextureSize(textures[Tex_Distortion],
+            std::max(1, static_cast<int>(width * DistortionRatio)),
+            std::max(1, static_cast<int>(height * DistortionRatio)));
         textures[Tex_Distortion]->dirtyTextureObject();
 
         auto setupDepth = [](osg::Texture* tex) {
@@ -888,14 +888,14 @@ namespace MWRender
     {
         if (Stereo::getStereo())
             return Stereo::Manager::instance().eyeResolution().x();
-        return mWidth;
+        return std::max(1, mWidth / Settings::video().mRenderScaleDivisor.get());
     }
 
     int PostProcessor::renderHeight() const
     {
         if (Stereo::getStereo())
             return Stereo::Manager::instance().eyeResolution().y();
-        return mHeight;
+        return std::max(1, mHeight / Settings::video().mRenderScaleDivisor.get());
     }
 
     void PostProcessor::triggerShaderReload()

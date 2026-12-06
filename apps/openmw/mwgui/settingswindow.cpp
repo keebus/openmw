@@ -27,6 +27,7 @@
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/settings/values.hpp>
+#include <components/stereo/stereomanager.hpp>
 #include <components/vfs/manager.hpp>
 #include <components/vfs/recursivedirectoryiterator.hpp>
 #include <components/widgets/sharedstatebutton.hpp>
@@ -44,22 +45,26 @@
 
 namespace
 {
-    std::string_view textureFilteringToStr(const std::string& mipFilter, const std::string& magFilter)
+    std::string_view textureFilteringToStr(const Settings::GeneralCategory& settings)
     {
+        const auto& mipFilter = settings.mTextureMipmap.get();
         if (mipFilter == "none")
             return "#{OMWEngine:TextureFilteringDisabled}";
+        if (settings.usesNearestMipmappedFiltering())
+            return "#{OMWEngine:TextureFilteringNearestMipmapped}";
 
-        if (magFilter == "linear")
+        const auto& minFilter = settings.mTextureMinFilter.get();
+        const auto& magFilter = settings.mTextureMagFilter.get();
+        if (minFilter == "linear" && magFilter == "linear")
         {
             if (mipFilter == "linear")
                 return "#{OMWEngine:TextureFilteringTrilinear}";
             if (mipFilter == "nearest")
                 return "#{OMWEngine:TextureFilteringBilinear}";
         }
-        else if (magFilter == "nearest")
+        else if (minFilter == "nearest" && magFilter == "nearest")
             return "#{OMWEngine:TextureFilteringNearest}";
 
-        Log(Debug::Warning) << "Warning: Invalid texture filtering options: " << mipFilter << ", " << magFilter;
         return "#{OMWEngine:TextureFilteringOther}";
     }
 
@@ -121,7 +126,8 @@ namespace
 
     void updateAnisotropyComboBox(MyGUI::ComboBox* box)
     {
-        const int anisotropy = Settings::general().mAnisotropy;
+        const auto& settings = Settings::general();
+        const int anisotropy = settings.usesNearestMipmappedFiltering() ? 0 : settings.mAnisotropy.get();
         if (anisotropy <= 1)
             box->setIndexSelected(0);
         else if (anisotropy <= 2)
@@ -319,6 +325,10 @@ namespace MWGui
         getWidget(mShadowPlanesComputationMethod, "ShadowPlanesComputationMethod");
         getWidget(mShadowMapResolution, "ShadowMapResolution");
 
+        MyGUI::ScrollBar* renderScaleSlider;
+        getWidget(renderScaleSlider, "RenderScaleSlider");
+        renderScaleSlider->setEnabled(!Stereo::getStereo());
+
 #ifndef WIN32
         // hide gamma controls since it currently does not work under Linux
         MyGUI::ScrollBar* gammaSlider;
@@ -407,9 +417,9 @@ namespace MWGui
         }
         highlightCurrentResolution();
 
-        mTextureFilteringButton->setCaptionWithReplacing(
-            textureFilteringToStr(Settings::general().mTextureMipmap, Settings::general().mTextureMinFilter));
-        updateAnisotropyComboBox(mAnisotropy);
+        mTextureFilteringButton->setCaptionWithReplacing(textureFilteringToStr(Settings::general()));
+
+        updateTextureFilteringWidgets();
 
         int waterTextureSize = Settings::water().mRttSize;
         if (waterTextureSize >= 512)
@@ -714,6 +724,9 @@ namespace MWGui
 
     void SettingsWindow::onTextureFilteringChanged(MyGUI::ComboBox* /*sender*/, size_t pos)
     {
+        if (pos == MyGUI::ITEM_NONE)
+            return;
+
         auto& generalSettings = Settings::general();
         switch (pos)
         {
@@ -727,12 +740,31 @@ namespace MWGui
                 generalSettings.mTextureMagFilter.set("linear");
                 generalSettings.mTextureMinFilter.set("linear");
                 break;
+            case 2: // Nearest Mipmapped: nearest texel and nearest mip
+                generalSettings.mTextureMipmap.set("nearest");
+                generalSettings.mTextureMagFilter.set("nearest");
+                generalSettings.mTextureMinFilter.set("nearest");
+                break;
             default:
                 Log(Debug::Warning) << "Unexpected texture filtering option pos " << pos;
                 break;
         }
 
+        updateTextureFilteringWidgets();
+
         apply();
+    }
+
+    void SettingsWindow::updateTextureFilteringWidgets()
+    {
+        const bool visible = Settings::general().usesNearestMipmappedFiltering();
+
+        MyGUI::Widget* mipmapControls;
+        getWidget(mipmapControls, "NearestMipmappedControls");
+        mipmapControls->setVisible(visible);
+
+        updateAnisotropyComboBox(mAnisotropy);
+        mAnisotropy->setEnabled(!visible);
     }
 
     void SettingsWindow::onAnisotropyChanged(MyGUI::ComboBox* /*sender*/, size_t pos)

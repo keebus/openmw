@@ -58,11 +58,14 @@ namespace MWRender
 
         void setPostProcessing(bool enabled) { mPostprocessing = enabled; }
 
+        void setPresentationScale(int scale) { mPresentationScale = scale; }
+
         const osg::ref_ptr<osg::Texture>& getSceneTexture(size_t frameId) const { return mTextureScene; }
 
     private:
         bool mAvgLum = false;
         bool mPostprocessing = false;
+        int mPresentationScale = 1;
 
         Fx::DispatchArray mPasses;
         Fx::FlagsType mMask = 0;

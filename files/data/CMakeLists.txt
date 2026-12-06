@@ -175,6 +175,7 @@ set(BUILTIN_DATA_FILES
     shaders/bloomlinear.omwfx
     shaders/debug.omwfx
     shaders/internal_distortion.omwfx
+    shaders/retro_dither.omwfx
 
     mygui/core.skin
     mygui/core.xml

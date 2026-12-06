@@ -13,6 +13,28 @@
     @endforeach
 #endif // SHADOWS
 
+#if SHADOWS && @shadowPcfResolution > 0
+float filterShadow(sampler2DShadow shadowMap, vec3 coords)
+{
+    const float texelSize = 1.0 / float(@shadowPcfResolution);
+    const vec2 edge = vec2(texelSize * 0.5);
+    float visibility = 0.0;
+
+    // Apply a tent filter to the hardware-filtered depth comparisons.
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            vec2 offset = vec2(float(x), float(y));
+            vec2 weight = 2.0 - abs(offset);
+            vec2 uv = clamp(coords.xy + offset * texelSize, edge, 1.0 - edge);
+            visibility += shadow2D(shadowMap, vec3(uv, coords.z)).r * weight.x * weight.y;
+        }
+    }
+    return visibility / 16.0;
+}
+#endif
+
 float unshadowedLightRatio(float distance)
 {
     float shadowing = 1.0;
@@ -32,7 +54,11 @@ float unshadowedLightRatio(float distance)
 #endif
             if (all(lessThan(shadowXYZ.xy, vec2(1.0, 1.0))) && all(greaterThan(shadowXYZ.xy, vec2(0.0, 0.0))))
             {
+#if @shadowPcfResolution > 0
+                shadowing = min(filterShadow(shadowTexture@shadow_texture_unit_index, shadowXYZ), shadowing);
+#else
                 shadowing = min(shadow2DProj(shadowTexture@shadow_texture_unit_index, shadowSpaceCoords@shadow_texture_unit_index).r, shadowing);
+#endif
 
                 doneShadows = all(lessThan(shadowXYZ, vec3(0.95, 0.95, 1.0))) && all(greaterThan(shadowXYZ, vec3(0.05, 0.05, 0.0)));
 #if @perspectiveShadowMaps
