@@ -376,7 +376,7 @@ namespace MWGui
         mGuiModeStates[GM_Journal] = GuiModeState(mJournalWindow);
         if (Settings::gui().mControllerMenus)
             mGuiModeStates[GM_Inventory]
-                = GuiModeState({ mMap, mJournalWindow, mInventoryWindow, mSpellWindow, mStatsWindow }, mJournalWindow);
+                = GuiModeState({ mMap, mJournalWindow, mInventoryWindow, mSpellWindow, mStatsWindow }, true);
         else
             mGuiModeStates[GM_Inventory] = mGuiModeStates[GM_None];
         mWindows.push_back(std::move(journal));
@@ -718,7 +718,9 @@ namespace MWGui
 
         mInventoryWindow->setTrading(mode == GM_Barter);
 
-        if (getMode() == GM_Inventory)
+        if (mode == GM_Inventory && Settings::gui().mControllerMenus)
+            updateControllerInventoryVisibility();
+        else if (mode == GM_Inventory)
         {
             // For the inventory mode, compute the effective set of windows to show.
             // This is controlled both by what windows the
@@ -729,8 +731,6 @@ namespace MWGui
             mInventoryWindow->setVisible(eff & GW_Inventory);
             mSpellWindow->setVisible(eff & GW_Magic);
             mStatsWindow->setVisible(eff & GW_Stats);
-            if (mJournalWindow->isVisible() && !isControllerWindowAvailable(GM_Inventory, mJournalWindow))
-                mJournalWindow->setVisible(false);
         }
 
         updateControllerButtonsOverlay();
@@ -931,9 +931,31 @@ namespace MWGui
 
     bool WindowManager::isControllerWindowAvailable(GuiMode mode, const WindowBase* window)
     {
-        if (mode == GM_Inventory && window == mJournalWindow)
-            return Settings::gui().mControllerMenus && getJournalAllowed() && !window->isDisabledByLua();
-        return window->isVisible();
+        if (mode != GM_Inventory || !Settings::gui().mControllerMenus)
+            return window->isVisible();
+        if (window->isDisabledByLua())
+            return false;
+        if (window == mJournalWindow)
+            return getJournalAllowed();
+
+        const int effective = mShown & mAllowed & ~mForceHidden;
+        return (window == mMap && (effective & GW_Map)) || (window == mInventoryWindow && (effective & GW_Inventory))
+            || (window == mSpellWindow && (effective & GW_Magic)) || (window == mStatsWindow && (effective & GW_Stats));
+    }
+
+    void WindowManager::updateControllerInventoryVisibility()
+    {
+        const auto& windows = mGuiModeStates[GM_Inventory].mWindows;
+        WindowBase* active = windows[mActiveControllerWindows[GM_Inventory]];
+        if (!isControllerWindowAvailable(GM_Inventory, active))
+            active = nullptr;
+
+        for (WindowBase* window : windows)
+            if (window != active && window->isVisible())
+                window->setVisible(false);
+
+        if (active && !active->isVisible())
+            active->setVisible(true);
     }
 
     void WindowManager::cycleActiveControllerWindow(bool next)
@@ -969,6 +991,8 @@ namespace MWGui
             return;
 
         const GuiMode mode = mGuiModes.back();
+        if (mode == GM_Inventory)
+            updateControllerInventoryVisibility();
         size_t winCount = mGuiModeStates[mode].mWindows.size();
 
         for (size_t i = 0; i < winCount; i++)
@@ -1430,6 +1454,20 @@ namespace MWGui
 
     void WindowManager::pushGuiMode(GuiMode mode, const MWWorld::Ptr& arg, bool force)
     {
+        if (mode == GM_Journal && Settings::gui().mControllerMenus)
+        {
+            if (getJournalAllowed() && !mJournalWindow->isDisabledByLua())
+            {
+                if (getMode() != GM_Inventory)
+                    pushGuiMode(GM_Inventory);
+
+                const auto& windows = mGuiModeStates[GM_Inventory].mWindows;
+                const auto journal = std::find(windows.begin(), windows.end(), mJournalWindow);
+                setActiveControllerWindow(GM_Inventory, std::distance(windows.begin(), journal));
+            }
+            return;
+        }
+
         if (mode == GM_Inventory && mAllowed == GW_None)
             return;
 
@@ -2689,9 +2727,10 @@ namespace MWGui
 
     void WindowManager::GuiModeState::update(bool visible)
     {
+        if (visible && mDeferOpen)
+            return;
         for (const auto& window : mWindows)
-            if (!visible || window != mDeferredWindow)
-                window->setVisible(visible);
+            window->setVisible(visible);
     }
 
     void WindowManager::watchActor(const MWWorld::Ptr& ptr)

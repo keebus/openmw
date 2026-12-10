@@ -515,9 +515,9 @@ namespace MWGui
         struct GuiModeState
         {
             GuiModeState(WindowBase* window) { mWindows.push_back(window); }
-            GuiModeState(const std::vector<WindowBase*>& windows, WindowBase* deferredWindow = nullptr)
+            GuiModeState(const std::vector<WindowBase*>& windows, bool deferOpen = false)
                 : mWindows(windows)
-                , mDeferredWindow(deferredWindow)
+                , mDeferOpen(deferOpen)
             {
             }
             GuiModeState() {}
@@ -525,9 +525,10 @@ namespace MWGui
             void update(bool visible);
 
             std::vector<WindowBase*> mWindows;
-            WindowBase* mDeferredWindow = nullptr;
+            bool mDeferOpen = false;
         };
         bool isControllerWindowAvailable(GuiMode mode, const WindowBase* window);
+        void updateControllerInventoryVisibility();
         // Defines the windows that should be shown in a particular GUI mode.
         std::map<GuiMode, GuiModeState> mGuiModeStates;
         // The currently active stack of GUI modes (top mode is the one we are in).

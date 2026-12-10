@@ -281,18 +281,6 @@ namespace
 
         void setVisible(bool newValue) override { WindowBase::setVisible(newValue); }
 
-        void setActiveControllerWindow(bool active) override
-        {
-            WindowBase::setActiveControllerWindow(active);
-            const auto windowManager = MWBase::Environment::get().getWindowManager();
-            if (windowManager->getMode() != MWGui::GM_Inventory)
-                return;
-
-            const bool show = active && windowManager->getJournalAllowed() && !isDisabledByLua();
-            if (isVisible() != show)
-                setVisible(show);
-        }
-
         void setBookMode()
         {
             mOptionsMode = false;
