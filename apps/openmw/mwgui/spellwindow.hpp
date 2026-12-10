@@ -2,10 +2,17 @@
 #define MWGUI_SPELLWINDOW_H
 
 #include <memory>
+#include <set>
 
 #include "spellicons.hpp"
 #include "spellmodel.hpp"
 #include "windowpinnablebase.hpp"
+
+namespace ESM
+{
+    class ESMReader;
+    class ESMWriter;
+}
 
 namespace MWGui
 {
@@ -22,6 +29,11 @@ namespace MWGui
 
         /// Cycle to next/previous spell
         void cycle(bool next);
+        bool toggleHoveredFavorite();
+        void clear() override;
+        bool hasFavorites() const { return !mFavoriteSpells.empty() || !mFavoriteMagicItems.empty(); }
+        void readFavorites(ESM::ESMReader& reader);
+        void writeFavorites(ESM::ESMWriter& writer) const;
 
         std::string_view getWindowIdForLua() const override { return "Magic"; }
 
@@ -49,6 +61,11 @@ namespace MWGui
         MyGUI::EditBox* mFilterEdit;
 
     private:
+        bool isFavorite(const Spell& spell) const;
+        bool toggleFavorite(SpellModel::ModelIndex index);
+
+        std::set<ESM::RefId> mFavoriteSpells;
+        std::set<ESM::RefId> mFavoriteMagicItems;
         float mUpdateTimer;
     };
 }

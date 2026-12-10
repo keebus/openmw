@@ -456,6 +456,7 @@ namespace MWGui
 
         HUD* mHud;
         MapWindow* mMap;
+        JournalWindow* mJournalWindow = nullptr;
         std::unique_ptr<MWRender::LocalMap> mLocalMapRender;
         std::unique_ptr<ToolTips> mToolTips;
         StatsWindow* mStatsWindow;
@@ -514,8 +515,9 @@ namespace MWGui
         struct GuiModeState
         {
             GuiModeState(WindowBase* window) { mWindows.push_back(window); }
-            GuiModeState(const std::vector<WindowBase*>& windows)
+            GuiModeState(const std::vector<WindowBase*>& windows, WindowBase* deferredWindow = nullptr)
                 : mWindows(windows)
+                , mDeferredWindow(deferredWindow)
             {
             }
             GuiModeState() {}
@@ -523,7 +525,9 @@ namespace MWGui
             void update(bool visible);
 
             std::vector<WindowBase*> mWindows;
+            WindowBase* mDeferredWindow = nullptr;
         };
+        bool isControllerWindowAvailable(GuiMode mode, const WindowBase* window);
         // Defines the windows that should be shown in a particular GUI mode.
         std::map<GuiMode, GuiModeState> mGuiModeStates;
         // The currently active stack of GUI modes (top mode is the one we are in).

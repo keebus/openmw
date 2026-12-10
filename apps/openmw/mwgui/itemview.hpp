@@ -30,6 +30,7 @@ namespace MWGui
         EventHandle_Void eventBackgroundClicked;
 
         void update();
+        ItemModel::ModelIndex getHoveredItem() const;
 
         void resetScrollBars();
 

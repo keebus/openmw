@@ -21,6 +21,12 @@
                 <Property key="TextShadow" value="true"/>
                 <Property key="TextShadowColour" value="0 0 0"/>
             </Widget>
+            <Widget type="Button" skin="SandTextButton" align="Center" position="0 0 100 48" name="TabJournal">
+                <Property key="Caption" value="#{sJournal}"/>
+                <Property key="TextAlign" value="Center"/>
+                <Property key="TextShadow" value="true"/>
+                <Property key="TextShadowColour" value="0 0 0"/>
+            </Widget>
             <Widget type="Button" skin="SandTextButton" align="Center" position="0 0 100 48" name="TabInventory">
                 <Property key="Caption" value="#{sInventory}"/>
                 <Property key="TextAlign" value="Center"/>

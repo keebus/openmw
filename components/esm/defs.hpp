@@ -122,6 +122,7 @@ namespace ESM
         REC_KEYS = esm3Recname("KEYS"),
         REC_DYNA = esm3Recname("DYNA"),
         REC_ASPL = esm3Recname("ASPL"),
+        REC_FAVS = esm3Recname("FAVS"),
         REC_ACTC = esm3Recname("ACTC"),
         REC_MPRJ = esm3Recname("MPRJ"),
         REC_PROJ = esm3Recname("PROJ"),

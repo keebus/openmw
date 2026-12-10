@@ -55,8 +55,11 @@ namespace MWInput
 
     void ActionManager::executeAction(int action)
     {
-        MWBase::Environment::get().getLuaManager()->inputEvent({ MWBase::LuaManager::InputEvent::Action, action });
         const auto inputManager = MWBase::Environment::get().getInputManager();
+        if (action == A_Journal && Settings::gui().mControllerMenus && inputManager->joystickLastUsed())
+            return;
+
+        MWBase::Environment::get().getLuaManager()->inputEvent({ MWBase::LuaManager::InputEvent::Action, action });
         const auto windowManager = MWBase::Environment::get().getWindowManager();
         // trigger action activated
         switch (action)

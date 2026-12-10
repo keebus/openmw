@@ -52,6 +52,9 @@ namespace MWGui
         /// Fired when a spell was clicked
         EventHandle_ModelIndex eventSpellClicked;
 
+        SpellModel::ModelIndex getHoveredSpell() const;
+        SpellModel::ModelIndex getControllerFocusedSpell() const;
+
         void initialiseOverride() override;
 
         void setSize(const MyGUI::IntSize& value) override;
@@ -108,7 +111,7 @@ namespace MWGui
         void onSpellSelected(MyGUI::Widget* sender);
         void onMouseWheelMoved(MyGUI::Widget* sender, int rel);
 
-        SpellModel::ModelIndex getSpellModelIndex(MyGUI::Widget* sender);
+        static SpellModel::ModelIndex getSpellModelIndex(MyGUI::Widget* sender);
     };
 
 }

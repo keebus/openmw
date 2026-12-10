@@ -11,6 +11,13 @@
 #include <osg/Vec2i>
 
 #include <memory>
+#include <set>
+
+namespace ESM
+{
+    class ESMReader;
+    class ESMWriter;
+}
 
 namespace MWRender
 {
@@ -70,6 +77,10 @@ namespace MWGui
 
         /// Cycle to previous/next weapon
         void cycle(bool next);
+        bool toggleHoveredFavorite();
+        bool hasFavorites() const { return !mFavoriteWeapons.empty(); }
+        void readFavorites(ESM::ESMReader& reader);
+        void writeFavorites(ESM::ESMWriter& writer) const;
 
         std::string_view getWindowIdForLua() const override { return "Inventory"; }
 
@@ -107,6 +118,7 @@ namespace MWGui
         MyGUI::Button* mFilterMisc;
 
         MyGUI::EditBox* mFilterEdit;
+        std::set<ESM::RefId> mFavoriteWeapons;
 
         GuiMode mGuiMode;
 
@@ -123,6 +135,7 @@ namespace MWGui
 
         void onItemSelected(int index);
         void onItemSelectedFromSourceModel(int index);
+        bool toggleFavorite(int index);
 
         void onBackgroundSelected();
 

@@ -10,6 +10,8 @@
 #include <MyGUI_RenderManager.h>
 #include <MyGUI_Window.h>
 
+#include <components/esm3/esmreader.hpp>
+#include <components/esm3/esmwriter.hpp>
 #include <components/misc/strings/algorithm.hpp>
 
 #include <components/settings/values.hpp>
@@ -205,6 +207,7 @@ namespace MWGui
 
     void InventoryWindow::clear()
     {
+        mFavoriteWeapons.clear();
         mPtr = MWWorld::Ptr();
         mTradeModel = nullptr;
         mSortModel = nullptr;
@@ -281,6 +284,39 @@ namespace MWGui
     void InventoryWindow::onItemSelected(int index)
     {
         onItemSelectedFromSourceModel(mSortModel->mapToSource(index));
+    }
+
+    bool InventoryWindow::toggleHoveredFavorite()
+    {
+        return toggleFavorite(mItemView->getHoveredItem());
+    }
+
+    bool InventoryWindow::toggleFavorite(int index)
+    {
+        if (mGuiMode != GM_Inventory || mDragAndDrop->mIsOnDragAndDrop || !mSortModel || index < 0
+            || static_cast<size_t>(index) >= mSortModel->getItemCount())
+            return false;
+
+        const MWWorld::Ptr item = mSortModel->getItem(index).mBase;
+        if (!isRightHandWeapon(item))
+            return false;
+
+        const ESM::RefId& id = item.getCellRef().getRefId();
+        if (mFavoriteWeapons.erase(id) == 0)
+            mFavoriteWeapons.insert(id);
+        return true;
+    }
+
+    void InventoryWindow::readFavorites(ESM::ESMReader& reader)
+    {
+        while (reader.isNextSub("WEAP"))
+            mFavoriteWeapons.insert(reader.getRefId());
+    }
+
+    void InventoryWindow::writeFavorites(ESM::ESMWriter& writer) const
+    {
+        for (const ESM::RefId& id : mFavoriteWeapons)
+            writer.writeHNRefId("WEAP", id);
     }
 
     void InventoryWindow::onItemSelectedFromSourceModel(int index)
@@ -891,6 +927,9 @@ namespace MWGui
 
     void InventoryWindow::cycle(bool next)
     {
+        if (mFavoriteWeapons.empty())
+            return;
+
         MWWorld::Ptr player = MWMechanics::getPlayer();
 
         if (MWBase::Environment::get().getMechanicsManager()->isAttackingOrSpell(player))
@@ -901,52 +940,34 @@ namespace MWGui
             return;
 
         ItemModel::ModelIndex selected = -1;
-        // not using mSortFilterModel as we only need sorting, not filtering
         SortFilterItemModel model(std::make_unique<InventoryItemModel>(player));
         model.setSortByType(false);
         model.update();
-        if (model.getItemCount() == 0)
-            return;
+        const int itemCount = static_cast<int>(model.getItemCount());
 
-        for (ItemModel::ModelIndex i = 0; i < int(model.getItemCount()); ++i)
+        for (ItemModel::ModelIndex i = 0; i < itemCount; ++i)
         {
             MWWorld::Ptr item = model.getItem(i).mBase;
             if (model.getItem(i).mType & ItemStack::Type_Equipped && isRightHandWeapon(item))
                 selected = i;
         }
 
-        int incr = next ? 1 : -1;
-        bool found = false;
-        ESM::RefId lastId;
+        ESM::RefId currentId;
         if (selected != -1)
-            lastId = model.getItem(selected).mBase.getCellRef().getRefId();
-        ItemModel::ModelIndex cycled = selected;
-        for (size_t i = 0; i < model.getItemCount(); ++i)
+            currentId = model.getItem(selected).mBase.getCellRef().getRefId();
+        ItemModel::ModelIndex cycled = selected == -1 && !next ? 0 : selected;
+        for (int i = 0; i < itemCount; ++i)
         {
-            cycled += incr;
-            cycled = static_cast<ItemModel::ModelIndex>((cycled + model.getItemCount()) % model.getItemCount());
-
+            cycled = (cycled + itemCount + (next ? 1 : -1)) % itemCount;
             MWWorld::Ptr item = model.getItem(cycled).mBase;
-
-            // skip different stacks of the same item, or we will get stuck as stacking/unstacking them may change their
-            // relative ordering
-            if (lastId == item.getCellRef().getRefId())
-                continue;
-
-            lastId = item.getCellRef().getRefId();
-
-            if (item.getClass().getType() == ESM::Weapon::sRecordId && isRightHandWeapon(item)
+            const ESM::RefId& id = item.getCellRef().getRefId();
+            if (id != currentId && mFavoriteWeapons.contains(id) && isRightHandWeapon(item)
                 && item.getClass().canBeEquipped(item, player).first)
             {
-                found = true;
-                break;
+                useItem(item);
+                return;
             }
         }
-
-        if (!found || selected == cycled)
-            return;
-
-        useItem(model.getItem(cycled).mBase);
     }
 
     void InventoryWindow::rebuildAvatar()
@@ -982,6 +1003,7 @@ namespace MWGui
 
     ControllerButtons* InventoryWindow::getControllerButtons()
     {
+        mControllerButtons.mY = mGuiMode == GM_Inventory ? "#{Interface:SetFavorite}" : "";
         switch (mGuiMode)
         {
             case MWGui::GM_Companion:
@@ -1055,6 +1077,10 @@ namespace MWGui
                     MWBase::Environment::get().getWindowManager()->getGuiModeWindows(mGuiMode).at(1));
                 tradeWindow->onControllerButtonEvent(arg);
             }
+        }
+        else if (arg.button == SDL_CONTROLLER_BUTTON_Y)
+        {
+            toggleFavorite(mItemView->getControllerFocus());
         }
         else if (arg.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER)
         {

@@ -14,7 +14,7 @@ namespace MWGui
         : WindowBase("openmw_inventory_tabs.layout")
     {
         MyGUI::Button* tab;
-        constexpr std::string_view kTabIds[] = { "TabMap", "TabInventory", "TabSpells", "TabStats" };
+        constexpr std::string_view kTabIds[] = { "TabMap", "TabJournal", "TabInventory", "TabSpells", "TabStats" };
 
         for (const std::string_view id : kTabIds)
         {
@@ -41,15 +41,11 @@ namespace MWGui
 
     void InventoryTabsOverlay::onTabClicked(MyGUI::Widget* sender)
     {
-        if (!MWBase::Environment::get().getWindowManager()->getJournalAllowed())
-            return;
-
         for (size_t i = 0; i < mTabs.size(); ++i)
         {
             if (mTabs[i] == sender)
             {
                 MWBase::Environment::get().getWindowManager()->setActiveControllerWindow(GM_Inventory, i);
-                setTab(i);
                 break;
             }
         }

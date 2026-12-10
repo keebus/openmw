@@ -38,6 +38,7 @@
 #include "../mwbase/soundmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
+#include "../mwinput/actions.hpp"
 #include "../mwlua/luamanagerimp.hpp"
 
 #include "confirmationdialog.hpp"
@@ -976,6 +977,9 @@ namespace MWGui
 
         for (const int& action : actions)
         {
+            if (!mKeyboardMode && Settings::gui().mControllerMenus && action == MWInput::A_Journal)
+                continue;
+
             std::string desc{ inputManager->getActionDescription(action) };
             if (desc.empty())
                 continue;

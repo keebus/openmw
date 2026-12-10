@@ -356,7 +356,6 @@ namespace MWGui
         mWindows.push_back(std::move(spellWindow));
         trackWindow(mSpellWindow, makeSpellsWindowSettingValues());
 
-        mGuiModeStates[GM_Inventory] = GuiModeState({ mMap, mInventoryWindow, mSpellWindow, mStatsWindow });
         mGuiModeStates[GM_None] = GuiModeState({ mMap, mInventoryWindow, mSpellWindow, mStatsWindow });
 
         auto tradeWindow = std::make_unique<TradeWindow>();
@@ -373,7 +372,13 @@ namespace MWGui
         constexpr VFS::Path::NormalizedView menubookOptionsOverTexture("textures/tx_menubook_options_over.dds");
         const bool questList = mResourceSystem->getVFS()->exists(menubookOptionsOverTexture);
         auto journal = JournalWindow::create(JournalViewModel::create(), questList, mEncoding);
-        mGuiModeStates[GM_Journal] = GuiModeState(journal.get());
+        mJournalWindow = journal.get();
+        mGuiModeStates[GM_Journal] = GuiModeState(mJournalWindow);
+        if (Settings::gui().mControllerMenus)
+            mGuiModeStates[GM_Inventory]
+                = GuiModeState({ mMap, mJournalWindow, mInventoryWindow, mSpellWindow, mStatsWindow }, mJournalWindow);
+        else
+            mGuiModeStates[GM_Inventory] = mGuiModeStates[GM_None];
         mWindows.push_back(std::move(journal));
 
         mMessageBoxManager = std::make_unique<MessageBoxManager>(
@@ -528,7 +533,7 @@ namespace MWGui
         mWindows.push_back(std::move(inventoryTabsOverlay));
 
         mControllerTooltipEnabled = Settings::gui().mControllerTooltips;
-        mActiveControllerWindows[GM_Inventory] = 1; // Start on Inventory page
+        mActiveControllerWindows[GM_Inventory] = Settings::gui().mControllerMenus ? 2 : 1; // Start on Inventory page
 
         mInputBlocker = MyGUI::Gui::getInstance().createWidget<MyGUI::Widget>(
             {}, 0, 0, w, h, MyGUI::Align::Stretch, "InputBlocker");
@@ -724,6 +729,8 @@ namespace MWGui
             mInventoryWindow->setVisible(eff & GW_Inventory);
             mSpellWindow->setVisible(eff & GW_Magic);
             mStatsWindow->setVisible(eff & GW_Stats);
+            if (mJournalWindow->isVisible() && !isControllerWindowAvailable(GM_Inventory, mJournalWindow))
+                mJournalWindow->setVisible(false);
         }
 
         updateControllerButtonsOverlay();
@@ -909,13 +916,24 @@ namespace MWGui
             size_t activeIndex = std::clamp<size_t>(mActiveControllerWindows[mode], 0, state.mWindows.size() - 1);
 
             // If the active window is no longer visible, find the next visible window.
-            if (!state.mWindows[activeIndex]->isVisible())
+            if (!isControllerWindowAvailable(mode, state.mWindows[activeIndex]))
+            {
                 cycleActiveControllerWindow(true);
+                activeIndex = mActiveControllerWindows[mode];
+            }
 
-            return state.mWindows[activeIndex];
+            WindowBase* active = state.mWindows[activeIndex];
+            return isControllerWindowAvailable(mode, active) ? active : nullptr;
         }
 
         return nullptr;
+    }
+
+    bool WindowManager::isControllerWindowAvailable(GuiMode mode, const WindowBase* window)
+    {
+        if (mode == GM_Inventory && window == mJournalWindow)
+            return Settings::gui().mControllerMenus && getJournalAllowed() && !window->isDisabledByLua();
+        return window->isVisible();
     }
 
     void WindowManager::cycleActiveControllerWindow(bool next)
@@ -936,7 +954,7 @@ namespace MWGui
             for (size_t i = 0; i < winCount; ++i)
             {
                 activeIndex = wrap(activeIndex, winCount, delta);
-                if (mGuiModeStates[mode].mWindows[activeIndex]->isVisible())
+                if (isControllerWindowAvailable(mode, mGuiModeStates[mode].mWindows[activeIndex]))
                     break;
             }
         }
@@ -973,6 +991,8 @@ namespace MWGui
             return;
 
         activeIndex = std::clamp<size_t>(activeIndex, 0, winCount - 1);
+        if (mode == GM_Inventory && !isControllerWindowAvailable(mode, mGuiModeStates[mode].mWindows[activeIndex]))
+            return;
         mActiveControllerWindows[mode] = activeIndex;
 
         reapplyActiveControllerWindow();
@@ -1010,7 +1030,7 @@ namespace MWGui
         else
         {
             // update pinned windows if visible
-            for (WindowBase* window : mGuiModeStates[GM_Inventory].mWindows)
+            for (WindowBase* window : mGuiModeStates[GM_None].mWindows)
                 if (window->isVisible())
                     window->onFrame(frameDuration);
         }
@@ -1455,6 +1475,11 @@ namespace MWGui
             {
                 // Ensure controller focus is on container when entering container mode.
                 setActiveControllerWindow(mode, 0);
+            }
+            else if (mode == GM_Inventory)
+            {
+                if (getActiveControllerWindow())
+                    setActiveControllerWindow(mode, mActiveControllerWindows[mode]);
             }
             else
             {
@@ -2082,6 +2107,14 @@ namespace MWGui
 
         mQuickKeysMenu->write(writer);
 
+        if (mInventoryWindow->hasFavorites() || mSpellWindow->hasFavorites())
+        {
+            writer.startRecord(ESM::REC_FAVS);
+            mInventoryWindow->writeFavorites(writer);
+            mSpellWindow->writeFavorites(writer);
+            writer.endRecord(ESM::REC_FAVS);
+        }
+
         if (!mSelectedSpell.empty())
         {
             writer.startRecord(ESM::REC_ASPL);
@@ -2103,6 +2136,11 @@ namespace MWGui
             mMap->readRecord(reader, type);
         else if (type == ESM::REC_KEYS)
             mQuickKeysMenu->readRecord(reader, type);
+        else if (type == ESM::REC_FAVS)
+        {
+            mInventoryWindow->readFavorites(reader);
+            mSpellWindow->readFavorites(reader);
+        }
         else if (type == ESM::REC_ASPL)
         {
             reader.getSubNameIs("ID__");
@@ -2122,6 +2160,7 @@ namespace MWGui
     {
         return 1 // Global map
             + 1 // QuickKeysMenu
+            + (mInventoryWindow->hasFavorites() || mSpellWindow->hasFavorites() ? 1 : 0)
             + mCustomMarkers.size() + (!mSelectedSpell.empty() ? 1 : 0);
     }
 
@@ -2606,6 +2645,14 @@ namespace MWGui
 
     bool WindowManager::injectKeyPress(MyGUI::KeyCode key, unsigned int text, bool repeat)
     {
+        if (key == MyGUI::KeyCode::F && !repeat && !Settings::gui().mControllerMenus && !SDL_IsTextInputActive()
+            && getMode() == GM_Inventory && !isConsoleMode() && !MyGUI::InputManager::getInstance().isModalAny())
+        {
+            if ((mInventoryWindow->isVisible() && mInventoryWindow->toggleHoveredFavorite())
+                || (mSpellWindow->isVisible() && mSpellWindow->toggleHoveredFavorite()))
+                return true;
+        }
+
         if (!mKeyboardNavigation->injectKeyPress(key, text, repeat))
         {
             MyGUI::Widget* focus = MyGUI::InputManager::getInstance().getKeyFocusWidget();
@@ -2643,7 +2690,8 @@ namespace MWGui
     void WindowManager::GuiModeState::update(bool visible)
     {
         for (const auto& window : mWindows)
-            window->setVisible(visible);
+            if (!visible || window != mDeferredWindow)
+                window->setVisible(visible);
     }
 
     void WindowManager::watchActor(const MWWorld::Ptr& ptr)
@@ -2714,6 +2762,8 @@ namespace MWGui
         {
             if (mAllowed & GW_Map)
                 res.push_back(mMap->getWindowIdForLua());
+            if (Settings::gui().mControllerMenus && (mAllowed & GW_Magic))
+                res.push_back(mJournalWindow->getWindowIdForLua());
             if (mAllowed & GW_Inventory)
                 res.push_back(mInventoryWindow->getWindowIdForLua());
             if (mAllowed & GW_Magic)

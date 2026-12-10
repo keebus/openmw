@@ -5,6 +5,8 @@
 #include <MyGUI_RenderManager.h>
 #include <MyGUI_Window.h>
 
+#include <components/esm3/esmreader.hpp>
+#include <components/esm3/esmwriter.hpp>
 #include <components/esm3/loadbsgn.hpp>
 #include <components/esm3/loadrace.hpp>
 #include <components/misc/strings/format.hpp>
@@ -64,6 +66,7 @@ namespace MWGui
             setPinButtonVisible(false);
             mControllerButtons.mA = "#{Interface:Select}";
             mControllerButtons.mB = "#{Interface:Back}";
+            mControllerButtons.mY = "#{Interface:SetFavorite}";
             mControllerButtons.mR3 = "#{Interface:Info}";
         }
     }
@@ -108,6 +111,28 @@ namespace MWGui
         // Update effects if the time is unpaused for any reason (e.g. the window is pinned)
         if (!MWBase::Environment::get().getWorld()->getTimeManager()->isPaused())
             mSpellIcons->updateWidgets(mEffectBox, false);
+    }
+
+    void SpellWindow::clear()
+    {
+        mFavoriteSpells.clear();
+        mFavoriteMagicItems.clear();
+    }
+
+    void SpellWindow::readFavorites(ESM::ESMReader& reader)
+    {
+        while (reader.isNextSub("SPEL"))
+            mFavoriteSpells.insert(reader.getRefId());
+        while (reader.isNextSub("ITEM"))
+            mFavoriteMagicItems.insert(reader.getRefId());
+    }
+
+    void SpellWindow::writeFavorites(ESM::ESMWriter& writer) const
+    {
+        for (const ESM::RefId& id : mFavoriteSpells)
+            writer.writeHNRefId("SPEL", id);
+        for (const ESM::RefId& id : mFavoriteMagicItems)
+            writer.writeHNRefId("ITEM", id);
     }
 
     void SpellWindow::updateSpells()
@@ -202,6 +227,30 @@ namespace MWGui
         }
     }
 
+    bool SpellWindow::isFavorite(const Spell& spell) const
+    {
+        const auto& favorites = spell.mType == Spell::Type_EnchantedItem ? mFavoriteMagicItems : mFavoriteSpells;
+        return favorites.contains(spell.mId);
+    }
+
+    bool SpellWindow::toggleHoveredFavorite()
+    {
+        return toggleFavorite(mSpellView->getHoveredSpell());
+    }
+
+    bool SpellWindow::toggleFavorite(SpellModel::ModelIndex index)
+    {
+        SpellModel* model = mSpellView->getModel();
+        if (!model || index < 0 || static_cast<size_t>(index) >= model->getItemCount())
+            return false;
+
+        const Spell spell = model->getItem(index);
+        auto& favorites = spell.mType == Spell::Type_EnchantedItem ? mFavoriteMagicItems : mFavoriteSpells;
+        if (favorites.erase(spell.mId) == 0)
+            favorites.insert(spell.mId);
+        return true;
+    }
+
     void SpellWindow::onFilterChanged(MyGUI::EditBox* sender)
     {
         mSpellView->setModel(new SpellModel(MWMechanics::getPlayer(), sender->getCaption()));
@@ -239,12 +288,16 @@ namespace MWGui
             MWBase::Environment::get().getWindowManager()->unsetSelectedSpell();
 
         spells.remove(mSpellToDelete);
+        mFavoriteSpells.erase(mSpellToDelete);
 
         updateSpells();
     }
 
     void SpellWindow::cycle(bool next)
     {
+        if (!hasFavorites())
+            return;
+
         MWWorld::Ptr player = MWMechanics::getPlayer();
 
         if (MWBase::Environment::get().getMechanicsManager()->isAttackingOrSpell(player))
@@ -254,51 +307,24 @@ namespace MWGui
         if (stats.isParalyzed() || stats.getKnockedDown() || stats.isDead() || stats.getHitRecovery())
             return;
 
-        mSpellView->setModel(new SpellModel(MWMechanics::getPlayer()));
-        int itemCount = static_cast<int>(mSpellView->getModel()->getItemCount());
-        if (itemCount == 0)
-            return;
-
-        SpellModel::ModelIndex nextIndex;
-        SpellModel::ModelIndex currentIndex = mSpellView->getModel()->getSelectedIndex();
-
-        // If we have a selected index, search for a valid selection in the target direction
-        if (currentIndex >= 0)
+        SpellModel model(player);
+        model.update();
+        const int itemCount = static_cast<int>(model.getItemCount());
+        const SpellModel::ModelIndex currentIndex = model.getSelectedIndex();
+        const Spell current = currentIndex >= 0 ? model.getItem(currentIndex) : Spell{};
+        SpellModel::ModelIndex index = currentIndex < 0 && !next ? 0 : currentIndex;
+        for (int i = 0; i < itemCount; ++i)
         {
-            MWWorld::ContainerStore store;
-            const Spell& currentSpell = mSpellView->getModel()->getItem(currentIndex);
+            index = (index + itemCount + (next ? 1 : -1)) % itemCount;
+            const Spell spell = model.getItem(index);
+            if (!isFavorite(spell) || (current.mType == spell.mType && current.mId == spell.mId))
+                continue;
 
-            nextIndex = currentIndex;
-            for (int i = 0; i < itemCount; i++)
-            {
-                nextIndex += next ? 1 : -1;
-                nextIndex = (nextIndex + itemCount) % itemCount;
-
-                // We can keep this selection if:
-                //   * we're not switching off of an enchanted item
-                //   * we're not switching to an enchanted item
-                //   * the next item wouldn't stack with the current item
-                if (currentSpell.mType != Spell::Type_EnchantedItem)
-                    break;
-
-                const Spell& nextSpell = mSpellView->getModel()->getItem(nextIndex);
-                if (nextSpell.mType != Spell::Type_EnchantedItem || !store.stacks(currentSpell.mItem, nextSpell.mItem))
-                    break;
-            }
-        }
-        // Otherwise, the first selection is always index 0
-        else
-            nextIndex = 0;
-
-        // Only trigger the selection event if the selection is actually changing.
-        // The itemCount check earlier ensures we have at least one spell to select.
-        if (nextIndex != currentIndex)
-        {
-            const Spell& selectedSpell = mSpellView->getModel()->getItem(nextIndex);
-            if (selectedSpell.mType == Spell::Type_EnchantedItem)
-                onEnchantedItemSelected(selectedSpell.mItem, selectedSpell.mActive);
+            if (spell.mType == Spell::Type_EnchantedItem)
+                onEnchantedItemSelected(spell.mItem, spell.mActive);
             else
-                onSpellSelected(selectedSpell.mId);
+                onSpellSelected(spell.mId);
+            return;
         }
     }
 
@@ -306,6 +332,8 @@ namespace MWGui
     {
         if (arg.button == SDL_CONTROLLER_BUTTON_B)
             MWBase::Environment::get().getWindowManager()->exitCurrentGuiMode();
+        else if (arg.button == SDL_CONTROLLER_BUTTON_Y)
+            toggleFavorite(mSpellView->getControllerFocusedSpell());
         else
             mSpellView->onControllerButton(arg.button);
 

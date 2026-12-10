@@ -5,6 +5,7 @@
 #include <MyGUI_FactoryManager.h>
 #include <MyGUI_Gui.h>
 #include <MyGUI_ImageBox.h>
+#include <MyGUI_InputManager.h>
 #include <MyGUI_ScrollView.h>
 
 #include <components/settings/values.hpp>
@@ -152,6 +153,20 @@ namespace MWGui
     {
         ItemModel::ModelIndex index = (*sender->getUserData<std::pair<ItemModel::ModelIndex, ItemModel*>>()).first;
         eventItemClicked(index);
+    }
+
+    ItemModel::ModelIndex ItemView::getHoveredItem() const
+    {
+        for (auto* widget = MyGUI::InputManager::getInstance().getMouseFocusWidget(); widget;
+             widget = widget->getParent())
+        {
+            if (widget->getUserString("ToolTipType") != "ItemModelIndex")
+                continue;
+            const auto& [index, model] = *widget->getUserData<std::pair<ItemModel::ModelIndex, ItemModel*>>();
+            if (model == mModel.get())
+                return index;
+        }
+        return -1;
     }
 
     void ItemView::onSelectedBackground(MyGUI::Widget* /*sender*/)

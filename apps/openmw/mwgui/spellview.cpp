@@ -3,6 +3,7 @@
 #include <MyGUI_FactoryManager.h>
 #include <MyGUI_Gui.h>
 #include <MyGUI_ImageBox.h>
+#include <MyGUI_InputManager.h>
 #include <MyGUI_ScrollView.h>
 
 #include <components/settings/values.hpp>
@@ -193,6 +194,25 @@ namespace MWGui
         {
             update();
         }
+    }
+
+    SpellModel::ModelIndex SpellView::getHoveredSpell() const
+    {
+        SpellModel::ModelIndex index = NoSpellIndex;
+        for (auto* widget = MyGUI::InputManager::getInstance().getMouseFocusWidget(); widget;
+             widget = widget->getParent())
+        {
+            if (widget == this)
+                return index;
+            if (widget->isUserString("SpellModelIndex"))
+                index = getSpellModelIndex(widget);
+        }
+        return NoSpellIndex;
+    }
+
+    SpellModel::ModelIndex SpellView::getControllerFocusedSpell() const
+    {
+        return mControllerFocus < mButtons.size() ? mButtons[mControllerFocus].second : NoSpellIndex;
     }
 
     void SpellView::layoutWidgets()
