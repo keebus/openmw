@@ -929,14 +929,14 @@ namespace MWGui
         return nullptr;
     }
 
-    bool WindowManager::isControllerWindowAvailable(GuiMode mode, const WindowBase* window)
+    bool WindowManager::isControllerWindowAvailable(GuiMode mode, const WindowBase* window) const
     {
         if (mode != GM_Inventory || !Settings::gui().mControllerMenus)
             return window->isVisible();
         if (window->isDisabledByLua())
             return false;
         if (window == mJournalWindow)
-            return getJournalAllowed();
+            return (mAllowed & GW_Magic) != 0;
 
         const int effective = mShown & mAllowed & ~mForceHidden;
         return (window == mMap && (effective & GW_Map)) || (window == mInventoryWindow && (effective & GW_Inventory))
@@ -1017,6 +1017,7 @@ namespace MWGui
         activeIndex = std::clamp<size_t>(activeIndex, 0, winCount - 1);
         if (mode == GM_Inventory && !isControllerWindowAvailable(mode, mGuiModeStates[mode].mWindows[activeIndex]))
             return;
+        const bool changed = mActiveControllerWindows[mode] != activeIndex;
         mActiveControllerWindows[mode] = activeIndex;
 
         reapplyActiveControllerWindow();
@@ -1031,6 +1032,8 @@ namespace MWGui
         updateControllerButtonsOverlay();
         setCursorActive(false);
 
+        if (changed && mode == GM_Inventory)
+            MWBase::Environment::get().getLuaManager()->uiModeChanged(MWWorld::Ptr());
         if (winCount > 1)
             playSound(ESM::RefId::stringRefId("Menu Size"));
     }
@@ -2118,6 +2121,7 @@ namespace MWGui
         {
             window->clear();
             window->setDisabledByLua(false);
+            window->setReplacedByLua(false);
         }
 
         if (mLocalMapRender)
@@ -2778,6 +2782,22 @@ namespace MWGui
         updateVisible();
     }
 
+    void WindowManager::setReplacedByLua(std::string_view windowId)
+    {
+        mLuaIdToWindow.at(windowId)->setReplacedByLua(true);
+        updateVisible();
+    }
+
+    std::optional<std::string_view> WindowManager::getActiveControllerInventoryWindowId() const
+    {
+        if (!Settings::gui().mControllerMenus || getMode() != GM_Inventory)
+            return std::nullopt;
+
+        const auto& windows = mGuiModeStates.at(GM_Inventory).mWindows;
+        const auto* active = windows[mActiveControllerWindows.at(GM_Inventory)];
+        return isControllerWindowAvailable(GM_Inventory, active) ? active->getWindowIdForLua() : std::string_view{};
+    }
+
     bool WindowManager::isWindowVisible(std::string_view windowId) const
     {
         auto it = mLuaIdToWindow.find(windowId);
@@ -2867,16 +2887,12 @@ namespace MWGui
             return;
 
         WindowBase* topWin = getActiveControllerWindow();
-        if (!topWin || !topWin->isVisible())
-        {
+        if (topWin && topWin->isVisible())
+            mControllerButtonsOverlay->setButtons(topWin->getControllerButtons());
+        else
             mControllerButtonsOverlay->setVisible(false);
-            mInventoryTabsOverlay->setVisible(false);
-            return;
-        }
 
-        // setButtons will handle setting visibility based on if any buttons are defined.
-        mControllerButtonsOverlay->setButtons(topWin->getControllerButtons());
-        if (getMode() == GM_Inventory)
+        if (topWin && getMode() == GM_Inventory)
         {
             mInventoryTabsOverlay->setVisible(true);
             mInventoryTabsOverlay->setTab(mActiveControllerWindows[GM_Inventory]);

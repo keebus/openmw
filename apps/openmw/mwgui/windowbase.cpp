@@ -75,7 +75,7 @@ void WindowBase::onDoubleClick(MyGUI::Widget* /*sender*/)
 
 void WindowBase::setVisible(bool visible)
 {
-    visible = visible && !mDisabledByLua;
+    visible = visible && !mDisabledByLua && !mReplacedByLua;
     bool wasVisible = mMainWidget->getVisible();
     mMainWidget->setVisible(visible);
 

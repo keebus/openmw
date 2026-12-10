@@ -23,11 +23,14 @@ local function registerWindow(window, showFn, hideFn)
         error('At the moment it is only possible to override existing windows. Window "'..
               tostring(window)..'" not found.')
     end
-    ui._setWindowDisabled(window, true)
+    ui._setWindowReplaced(window)
     if replacedWindows[window] then
         replacedWindows[window].hideFn()
     end
     replacedWindows[window] = {showFn = showFn, hideFn = hideFn, visible = false}
+    if hiddenWindows[window] then
+        ui._setWindowDisabled(window, false)
+    end
     hiddenWindows[window] = nil
 end
 
@@ -46,16 +49,12 @@ local function updateHidden(mode, options)
             toHide[w] = nil
         else
             hiddenWindows[w] = nil
-            if not replacedWindows[w] then
-                ui._setWindowDisabled(w, false)
-            end
+            ui._setWindowDisabled(w, false)
         end
     end
     for w, _ in pairs(toHide) do
         hiddenWindows[w] = true
-        if not replacedWindows[w] then
-            ui._setWindowDisabled(w, true)
-        end
+        ui._setWindowDisabled(w, true)
     end
 end
 
@@ -135,9 +134,10 @@ local function onUiModeChanged(arg)
     if mode then
         local remembered = lastWindows[mode]
         updateHidden(mode, remembered and { windows = remembered } or nil)
+        local controllerWindow = ui._getActiveControllerInventoryWindow()
         for _, w in pairs(ui._getAllowedWindows(mode)) do
             local state = replacedWindows[w]
-            if state and not hiddenWindows[w] then
+            if state and not hiddenWindows[w] and (controllerWindow == nil or controllerWindow == w) then
                 state.showFn(arg)
                 state.visible = true
             end

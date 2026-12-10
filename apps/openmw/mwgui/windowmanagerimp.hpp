@@ -418,6 +418,8 @@ namespace MWGui
         // Used in Lua bindings
         const std::vector<GuiMode>& getGuiModeStack() const override { return mGuiModes; }
         void setDisabledByLua(std::string_view windowId, bool disabled) override;
+        void setReplacedByLua(std::string_view windowId) override;
+        std::optional<std::string_view> getActiveControllerInventoryWindowId() const override;
         bool isWindowVisible(std::string_view windowId) const override;
         std::vector<std::string_view> getAllWindowIds() const override;
         std::vector<std::string_view> getAllowedWindowIds(GuiMode mode) const override;
@@ -527,7 +529,7 @@ namespace MWGui
             std::vector<WindowBase*> mWindows;
             bool mDeferOpen = false;
         };
-        bool isControllerWindowAvailable(GuiMode mode, const WindowBase* window);
+        bool isControllerWindowAvailable(GuiMode mode, const WindowBase* window) const;
         void updateControllerInventoryVisibility();
         // Defines the windows that should be shown in a particular GUI mode.
         std::map<GuiMode, GuiModeState> mGuiModeStates;

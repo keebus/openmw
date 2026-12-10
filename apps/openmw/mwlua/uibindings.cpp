@@ -465,6 +465,14 @@ namespace MWLua
                   luaManager->addAction(
                       [=, window = std::move(window)]() { windowManager->setDisabledByLua(window, disabled); });
               };
+        api["_setWindowReplaced"] = [windowManager, luaManager = context.mLuaManager](std::string window) {
+            luaManager->addAction([windowManager, window = std::move(window)]() {
+                windowManager->setReplacedByLua(window);
+            });
+        };
+        api["_getActiveControllerInventoryWindow"] = [windowManager] {
+            return windowManager->getActiveControllerInventoryWindowId();
+        };
         api["_isWindowVisible"]
             = [windowManager](std::string_view window) { return windowManager->isWindowVisible(window); };
 

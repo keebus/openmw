@@ -78,6 +78,7 @@ namespace MWGui
         virtual std::string_view getWindowIdForLua() const { return {}; }
         void setDisabledByLua(bool disabled) { mDisabledByLua = disabled; }
         bool isDisabledByLua() const { return mDisabledByLua; }
+        void setReplacedByLua(bool replaced) { mReplacedByLua = replaced; }
 
         static void clampWindowCoordinates(MyGUI::Window* window);
 
@@ -100,6 +101,7 @@ namespace MWGui
         void onDoubleClick(MyGUI::Widget* sender);
 
         bool mDisabledByLua = false;
+        bool mReplacedByLua = false;
     };
 
     /*
