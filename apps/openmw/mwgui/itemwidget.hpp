@@ -43,6 +43,7 @@ namespace MWGui
         void setFrame(const std::string& frame, const MyGUI::IntCoord& coord);
 
         void setControllerFocus(bool focus);
+        void setFavorite(bool favorite);
 
     protected:
         void initialiseOverride() override;
@@ -52,6 +53,7 @@ namespace MWGui
         MyGUI::ImageBox* mFrame;
         MyGUI::ImageBox* mControllerBorder;
         MyGUI::TextBox* mText;
+        MyGUI::TextBox* mFavoriteMarker = nullptr;
 
         VFS::Path::Normalized mCurrentIcon;
         std::string mCurrentFrame;

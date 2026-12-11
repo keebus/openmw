@@ -124,6 +124,10 @@ namespace MWGui
         getWidget(mItemView, "ItemView");
         mItemView->eventItemClicked += MyGUI::newDelegate(this, &InventoryWindow::onItemSelected);
         mItemView->eventBackgroundClicked += MyGUI::newDelegate(this, &InventoryWindow::onBackgroundSelected);
+        mItemView->setFavoritePredicate([this](const MWWorld::Ptr& item) {
+            return mGuiMode == GM_Inventory && mFavoriteWeapons.contains(item.getCellRef().getRefId())
+                && isRightHandWeapon(item);
+        });
 
         mFilterAll->eventMouseButtonClick += MyGUI::newDelegate(this, &InventoryWindow::onFilterChanged);
         mFilterWeapon->eventMouseButtonClick += MyGUI::newDelegate(this, &InventoryWindow::onFilterChanged);
@@ -304,6 +308,7 @@ namespace MWGui
         const ESM::RefId& id = item.getCellRef().getRefId();
         if (mFavoriteWeapons.erase(id) == 0)
             mFavoriteWeapons.insert(id);
+        mItemView->refreshFavoriteMarkers();
         return true;
     }
 

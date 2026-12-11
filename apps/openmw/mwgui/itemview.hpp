@@ -1,6 +1,8 @@
 #ifndef MWGUI_ITEMVIEW_H
 #define MWGUI_ITEMVIEW_H
 
+#include <functional>
+
 #include <MyGUI_Widget.h>
 
 #include "itemmodel.hpp"
@@ -30,6 +32,8 @@ namespace MWGui
         EventHandle_Void eventBackgroundClicked;
 
         void update();
+        void setFavoritePredicate(std::function<bool(const MWWorld::Ptr&)> isFavorite);
+        void refreshFavoriteMarkers();
         ItemModel::ModelIndex getHoveredItem() const;
 
         void resetScrollBars();
@@ -52,6 +56,7 @@ namespace MWGui
         void onMouseWheelMoved(MyGUI::Widget* sender, int rel);
 
         std::unique_ptr<ItemModel> mModel;
+        std::function<bool(const MWWorld::Ptr&)> mIsFavorite;
         MyGUI::ScrollView* mScrollView;
 
         int mItemCount = 0;

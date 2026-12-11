@@ -131,12 +131,32 @@ namespace MWGui
                 state = ItemWidget::Equip;
             itemWidget->setItem(item.mBase, state);
             itemWidget->setCount(static_cast<int>(item.mCount));
+            if (mIsFavorite)
+                itemWidget->setFavorite(mIsFavorite(item.mBase));
 
             itemWidget->eventMouseButtonClick += MyGUI::newDelegate(this, &ItemView::onSelectedItem);
             itemWidget->eventMouseWheel += MyGUI::newDelegate(this, &ItemView::onMouseWheelMoved);
         }
 
         layoutWidgets();
+    }
+
+    void ItemView::setFavoritePredicate(std::function<bool(const MWWorld::Ptr&)> isFavorite)
+    {
+        mIsFavorite = std::move(isFavorite);
+    }
+
+    void ItemView::refreshFavoriteMarkers()
+    {
+        if (!mModel || !mIsFavorite || !mScrollView->getChildCount())
+            return;
+
+        MyGUI::Widget* items = mScrollView->getChildAt(0);
+        for (size_t i = 0; i < items->getChildCount(); ++i)
+        {
+            auto* icon = items->getChildAt(i)->castType<ItemWidget>();
+            icon->setFavorite(mIsFavorite(mModel->getItem(static_cast<ItemModel::ModelIndex>(i)).mBase));
+        }
     }
 
     void ItemView::resetScrollBars()

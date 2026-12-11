@@ -99,6 +99,19 @@ namespace MWGui
             mControllerBorder->setVisible(focus);
     }
 
+    void ItemWidget::setFavorite(bool favorite)
+    {
+        if (favorite && !mFavoriteMarker)
+        {
+            mFavoriteMarker = createWidget<MyGUI::TextBox>(
+                "ProgressText", MyGUI::IntCoord(2, 1, 16, 16), MyGUI::Align::Left | MyGUI::Align::Top);
+            mFavoriteMarker->setNeedMouseFocus(false);
+            mFavoriteMarker->setCaption("*");
+        }
+        if (mFavoriteMarker)
+            mFavoriteMarker->setVisible(favorite);
+    }
+
     void ItemWidget::setCount(int count)
     {
         if (!mText)

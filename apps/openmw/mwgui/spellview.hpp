@@ -1,6 +1,7 @@
 #ifndef OPENMW_GUI_SPELLVIEW_H
 #define OPENMW_GUI_SPELLVIEW_H
 
+#include <functional>
 #include <memory>
 #include <tuple>
 
@@ -44,6 +45,8 @@ namespace MWGui
         SpellModel* getModel();
 
         void update();
+        void setFavoritePredicate(std::function<bool(const Spell&)> isFavorite);
+        void refreshFavoriteMarkers();
 
         /// simplified update called each frame
         void incrementalUpdate();
@@ -67,6 +70,7 @@ namespace MWGui
 
     private:
         std::unique_ptr<SpellModel> mModel;
+        std::function<bool(const Spell&)> mIsFavorite;
 
         /// tracks a row in the spell view
         struct LineInfo
@@ -103,6 +107,7 @@ namespace MWGui
         bool mControllerActiveWindow = false;
 
         void layoutWidgets();
+        std::string getSpellCaption(const Spell& spell) const;
         void addGroup(const std::string& label1, const std::string& label2);
         void adjustSpellWidget(const Spell& spell, SpellModel::ModelIndex index, MyGUI::Widget* widget);
 

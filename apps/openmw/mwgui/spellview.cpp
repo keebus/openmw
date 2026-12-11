@@ -108,12 +108,10 @@ namespace MWGui
             std::string skin = spell.mActive ? "SandTextButton" : "SpellTextUnequipped";
             if (Settings::gui().mControllerMenus)
                 skin = spell.mActive ? "SpellTextEquippedController" : "SpellTextUnequippedController";
-            const std::string captionSuffix = MWGui::ToolTips::getCountString(spell.mCount);
-
             Gui::SharedStateButton* t = mScrollView->createWidget<Gui::SharedStateButton>(
                 skin, MyGUI::IntCoord(0, 0, 0, spellHeight), MyGUI::Align::Left | MyGUI::Align::Top);
             t->setNeedKeyFocus(true);
-            t->setCaption(spell.mName + captionSuffix);
+            t->setCaption(getSpellCaption(spell));
             t->setTextAlign(MyGUI::Align::Left);
             adjustSpellWidget(spell, i, t);
             mButtons.emplace_back(t, i);
@@ -170,8 +168,7 @@ namespace MWGui
 
                 // more checking for major change.
                 const Spell& spell = mModel->getItem(spellIndex);
-                const std::string captionSuffix = MWGui::ToolTips::getCountString(spell.mCount);
-                if (nameButton->getCaption() != (spell.mName + captionSuffix))
+                if (nameButton->getCaption() != getSpellCaption(spell))
                 {
                     fullUpdateRequired = true;
                     break;
@@ -194,6 +191,23 @@ namespace MWGui
         {
             update();
         }
+    }
+
+    void SpellView::setFavoritePredicate(std::function<bool(const Spell&)> isFavorite)
+    {
+        mIsFavorite = std::move(isFavorite);
+    }
+
+    std::string SpellView::getSpellCaption(const Spell& spell) const
+    {
+        return (mIsFavorite && mIsFavorite(spell) ? "* " : "") + spell.mName
+            + ToolTips::getCountString(spell.mCount);
+    }
+
+    void SpellView::refreshFavoriteMarkers()
+    {
+        for (const auto& [button, index] : mButtons)
+            button->setCaption(getSpellCaption(mModel->getItem(index)));
     }
 
     SpellModel::ModelIndex SpellView::getHoveredSpell() const
@@ -244,7 +258,7 @@ namespace MWGui
 
         if (Settings::gui().mControllerMenus)
         {
-            mControllerFocus = std::min(mControllerFocus, mButtons.size());
+            mControllerFocus = mButtons.empty() ? 0 : std::min(mControllerFocus, mButtons.size() - 1);
             updateControllerFocus(mButtons.size(), mControllerFocus);
         }
 

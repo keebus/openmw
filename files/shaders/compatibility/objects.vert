@@ -90,7 +90,10 @@ attribute vec4 aBillboardOrigin;
 attribute vec3 aBillboardUp;
 #endif
 
+#ifndef OPENMW_ANDROID_UNIFORM_screenRes
+#define OPENMW_ANDROID_UNIFORM_screenRes
 uniform vec2 screenRes;
+#endif
 
 centroid varying vec4 passColor;
 

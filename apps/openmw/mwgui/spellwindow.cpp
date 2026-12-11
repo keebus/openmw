@@ -52,6 +52,7 @@ namespace MWGui
         getWidget(mFilterEdit, "FilterEdit");
 
         mSpellView->eventSpellClicked += MyGUI::newDelegate(this, &SpellWindow::onModelIndexSelected);
+        mSpellView->setFavoritePredicate([this](const Spell& spell) { return isFavorite(spell); });
         mFilterEdit->eventEditTextChange += MyGUI::newDelegate(this, &SpellWindow::onFilterChanged);
         deleteButton->eventMouseButtonClick += MyGUI::newDelegate(this, &SpellWindow::onDeleteClicked);
 
@@ -248,6 +249,7 @@ namespace MWGui
         auto& favorites = spell.mType == Spell::Type_EnchantedItem ? mFavoriteMagicItems : mFavoriteSpells;
         if (favorites.erase(spell.mId) == 0)
             favorites.insert(spell.mId);
+        mSpellView->refreshFavoriteMarkers();
         return true;
     }
 
